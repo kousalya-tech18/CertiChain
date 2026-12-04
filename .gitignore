@@ -43,3 +43,14 @@ __pycache__/
 # Local databases
 *.db
 *.db-*
+
+# Local Ganache blockchain data
+ganache-data/
+
+# Local backups
+app_backup*.py
+app_database_backup.py
+
+# Local testing scripts
+create_modified_pdf.py
+tamper_test.py
