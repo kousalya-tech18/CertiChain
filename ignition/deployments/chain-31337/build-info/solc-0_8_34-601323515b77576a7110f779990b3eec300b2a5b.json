@@ -1,0 +1,49 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_34-601323515b77576a7110f779990b3eec300b2a5b",
+  "solcVersion": "0.8.34",
+  "solcLongVersion": "0.8.34+commit.80d5c536",
+  "compilerType": "solc",
+  "toolVersions": {
+    "hardhat": "3.21.2"
+  },
+  "userSourceNameMap": {
+    "contracts/Counter.sol": "project/contracts/Counter.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "osaka",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/Counter.sol": {
+        "content": "\n// SPDX-License-Identifier: MIT\npragma solidity ^0.8.34;\n\ncontract CertificateVerification {\n\n    address public owner;\n\n    mapping(string => string) private certificateHashes;\n    mapping(string => bool) private certificateExists;\n\n    event CertificateRegistered(\n        string certificateId,\n        string certificateHash\n    );\n\n    constructor() {\n        owner = msg.sender;\n    }\n\n    modifier onlyOwner() {\n        require(msg.sender == owner, \"Only owner can register\");\n        _;\n    }\n\n    function registerCertificate(\n        string memory certificateId,\n        string memory certificateHash\n    ) public onlyOwner {\n\n        require(bytes(certificateId).length > 0, \"Invalid certificate ID\");\n        require(bytes(certificateHash).length == 64, \"Invalid hash\");\n        require(!certificateExists[certificateId], \"Already registered\");\n\n        certificateHashes[certificateId] = certificateHash;\n        certificateExists[certificateId] = true;\n\n        emit CertificateRegistered(certificateId, certificateHash);\n    }\n\n    function verifyCertificate(\n        string memory certificateId,\n        string memory certificateHash\n    ) public view returns (bool) {\n\n        if (!certificateExists[certificateId]) {\n            return false;\n        }\n\n        return keccak256(bytes(certificateHashes[certificateId])) ==\n               keccak256(bytes(certificateHash));\n    }\n\n    function getCertificateHash(\n        string memory certificateId\n    ) public view returns (string memory) {\n\n        require(certificateExists[certificateId], \"Certificate not found\");\n\n        return certificateHashes[certificateId];\n    }\n}\n"
+      }
+    }
+  }
+}
