@@ -1,4 +1,5 @@
-﻿import textwrap
+﻿from home_animation import css as animation_css, html as animation_html
+import textwrap
 import qrcode
 from io import BytesIO
 import streamlit as st
@@ -1247,26 +1248,12 @@ html body .stApp.stApp.stApp .st-key-hv_card [data-testid="stCode"] code {
 }
 </style>
 """
-
     st.html(css.replace("__NET__", net_uri))
+    
+    st.html(animation_css() + animation_html())
 
     # FULL SCREEN BANNER
-    st.html("""
-    <div class="cc-banner">
-        <div class="cc-keys"></div>
-        <div class="cc-binary-l">1011<br>0110</div>
-        <div class="cc-binary">0100<br>1000</div>
-        <div class="cc-net"></div>
-
-        <div class="cc-brand">CertiChain</div>
-
-        <div class="cc-caption">
-            <span class="cc-cap1">Blockchain-Verified Certificates</span>
-            <span class="cc-cap2">Securing the Future of<br>Academic Record Management</span>
-            <div class="cc-cap-line"></div>
-        </div>
-    </div>
-    """)
+    
 
     # VERIFY POP-UP: asks for the Certificate ID and verifies it right here
     def open_verify():
@@ -1708,7 +1695,7 @@ elif page == "Admin Dashboard":
                     from io import BytesIO
                     import qrcode
 
-                    qr_url = f" https://patent-carlo-singer-legislation.trycloudflare.com/?certificate_id={cert['certificate_id']}"
+                    qr_url = f"https://news-removed-byte-requesting.trycloudflare.com/?certificate_id={cert['certificate_id']}"
                     qr = qrcode.make(qr_url)
                     qr_buffer = BytesIO()
                     qr.save(qr_buffer, format="PNG")
@@ -2252,7 +2239,7 @@ elif page == "Register Certificate":
 
                 st.success("Certificate registered successfully!")
                     # Generate QR Code
-                qr_url = f" https://patent-carlo-singer-legislation.trycloudflare.com/?certificate_id={certificate_id}"            
+                qr_url = f"https://news-removed-byte-requesting.trycloudflare.com/?certificate_id={certificate_id}"            
                 qr = qrcode.make(qr_url)
 
                 qr_image = BytesIO()
