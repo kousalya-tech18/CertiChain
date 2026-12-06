@@ -595,9 +595,9 @@ if page == "Welcome":
         (902, 146), (959, 250), (971, 222), (981, 299), (994, 266), (951, 293),
     ]
 
-    svg_parts = [
+    svg_head = (
         '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" '
-        'viewBox="0 0 1000 600">',
+        'viewBox="0 0 1000 600">'
         '<defs>'
         '<linearGradient id="l" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="460">'
         '<stop offset="0" stop-color="#19E6A1" stop-opacity="0.9"/>'
@@ -608,14 +608,19 @@ if page == "Welcome":
         '<stop offset="0.35" stop-color="#19E6A1" stop-opacity="0.45"/>'
         '<stop offset="1" stop-color="#19E6A1" stop-opacity="0"/>'
         '</radialGradient>'
-        '</defs>',
-    ]
+        '</defs>'
+    )
 
-    for px, py in ref_dots:
+    def make_svg(parts):
+        return "data:image/svg+xml," + quote(svg_head + "".join(parts) + "</svg>", safe="")
+
+    # same drawing as before, split into depth layers (stems / waves / glows)
+    stem_groups = [[], [], [], []]
+    for i, (px, py) in enumerate(ref_dots):
         x = (px - 147) / 921 * 1000
         y = (py - 49) / 611 * 600
         op = 0.28 if 330 < x < 670 else 1
-        svg_parts.append(
+        stem_groups[i % 4].append(
             f'<g opacity="{op}">'
             f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{x:.1f}" y2="460" '
             f'stroke="url(#l)" stroke-width="1"/>'
@@ -623,20 +628,38 @@ if page == "Welcome":
             f'</g>'
         )
 
-    for i, (opacity, dy) in enumerate([(0.65, 0), (0.5, 14), (0.38, 28), (0.26, 42)]):
-        svg_parts.append(
+    wave_layers = []
+    for opacity, dy in [(0.65, 0), (0.5, 14), (0.38, 28), (0.26, 42)]:
+        wave_layers.append([
             f'<path d="M-20 {540 + dy} C 140 {400 + dy}, 300 {380 + dy}, 430 {470 + dy} '
             f'S 600 {560 + dy}, 700 {450 + dy} S 900 {380 + dy}, 1020 {500 + dy}" '
             f'fill="none" stroke="#19E6A1" stroke-opacity="{opacity}" '
             f'stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 5"/>'
+        ])
+
+    orb_groups = [[], []]
+    for j, (cx, cy, r) in enumerate([(40, 490, 30), (150, 560, 34), (430, 500, 28), (505, 575, 40),
+                                     (640, 520, 46), (790, 545, 26), (870, 520, 30), (960, 585, 34)]):
+        orb_groups[j % 2].append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#g)"/>')
+
+    # (svg parts, depth z, animation, seconds, delay)
+    layer_specs = (
+        [(stem_groups[0], -360, "bob", 7.0, 0), (stem_groups[1], -220, "bob", 5.5, -2),
+         (stem_groups[2], -90, "bob", 6.5, -4), (stem_groups[3], 60, "bob", 4.5, -1)]
+        + [(wave_layers[0], -200, "wave", 5.0, 0), (wave_layers[1], -140, "wave", 5.6, -1),
+           (wave_layers[2], -80, "wave", 6.2, -2), (wave_layers[3], -20, "wave", 6.8, -3)]
+        + [(orb_groups[0], -120, "pulse", 3.5, 0), (orb_groups[1], 40, "pulse", 4.5, -2)]
+    )
+
+    layer_css = ""
+    layer_html = ""
+    for k, (parts, z, anim, dur, delay) in enumerate(layer_specs):
+        s = round((900 - z) / 900 * 1.1, 3)
+        layer_css += (
+            f'.cc3d-l{k}{{background-image:url("{make_svg(parts)}");--z:{z}px;--s:{s};'
+            f'animation:cc3d-{anim} {dur}s ease-in-out {delay}s infinite alternate;}}\n'
         )
-
-    for cx, cy, r in [(40, 490, 30), (150, 560, 34), (430, 500, 28), (505, 575, 40),
-                      (640, 520, 46), (790, 545, 26), (870, 520, 30), (960, 585, 34)]:
-        svg_parts.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#g)"/>')
-
-    svg_parts.append('</svg>')
-    bg_svg = "data:image/svg+xml," + quote("".join(svg_parts), safe="")
+        layer_html += f'<div class="cc3d-layer cc3d-l{k}"></div>'
 
     welcome_css = """
     <style>
@@ -647,7 +670,6 @@ if page == "Welcome":
     }
     html body .stApp {
         background:
-            url("__BG_SVG__") center bottom / cover no-repeat,
             radial-gradient(ellipse 65% 45% at 50% 100%, rgba(25, 230, 161, 0.55), rgba(25, 230, 161, 0) 70%),
             linear-gradient(180deg, #00030D 0%, #00111B 60%, #002B25 100%) !important;
         background-attachment: fixed !important;
@@ -777,12 +799,73 @@ if page == "Welcome":
         color: #E3E3E3 !important;
         cursor: not-allowed;
     }
+
+    /* ================= 3D ONLY (colours unchanged) ================= */
+    .cc3d {
+        position: fixed; inset: 0; z-index: 0; overflow: hidden;
+        pointer-events: none; perspective: 900px; perspective-origin: 50% 45%;
+    }
+    .cc3d-scene {
+        position: absolute; inset: 0; transform-style: preserve-3d;
+        animation: cc3d-cam 12s ease-in-out infinite alternate;
+    }
+    .cc3d-layer {
+        position: absolute; inset: 0;
+        background-position: center bottom; background-size: cover; background-repeat: no-repeat;
+        transform-origin: 50% 100%;
+        transform: translateZ(var(--z)) scale(var(--s));
+    }
+    @keyframes cc3d-cam {
+        from { transform: rotateY(-5deg) rotateX(1.5deg); }
+        to   { transform: rotateY(5deg) rotateX(-1deg); }
+    }
+    @keyframes cc3d-bob {
+        from { transform: translateZ(var(--z)) scale(var(--s)) translateY(-2vh); }
+        to   { transform: translateZ(var(--z)) scale(var(--s)) translateY(2.2vh); }
+    }
+    @keyframes cc3d-wave {
+        from { transform: translateZ(var(--z)) scale(var(--s)) translateY(0) scaleY(1); }
+        to   { transform: translateZ(var(--z)) scale(var(--s)) translateY(-3vh) scaleY(1.08); }
+    }
+    @keyframes cc3d-pulse {
+        from { opacity: .55; transform: translateZ(var(--z)) scale(var(--s)) scale(.92); }
+        to   { opacity: 1;   transform: translateZ(var(--z)) scale(var(--s)) scale(1.1); }
+    }
+
+    /* content stays above the 3D layers */
+    .cc-hero, [data-testid="stHorizontalBlock"] { position: relative; z-index: 2; }
+
+    .cc-hero { perspective: 900px; }
+    .cc-chips { perspective: 600px; }
+    .cc-hero > .cc-pill { animation: cc3d-pill 5s ease-in-out infinite alternate; }
+    .cc-title {
+        text-shadow: 1px 1px 0 #0c2a24, 2px 2px 0 #0a231e, 3px 3px 0 #081c18, 4px 4px 0 #061612,
+                     0 10px 26px rgba(0, 0, 0, 0.55);
+        animation: cc3d-title 7s ease-in-out infinite alternate;
+    }
+    .cc-subtitle { animation: cc3d-sub 6s ease-in-out infinite alternate; }
+    .cc-lead { animation: cc3d-lead 5s ease-in-out infinite alternate; }
+    .cc-chips .cc-pill { animation: cc3d-chip 3.6s ease-in-out infinite alternate; }
+    .cc-chips .cc-pill:nth-child(2) { animation-delay: -1.2s; }
+    .cc-chips .cc-pill:nth-child(3) { animation-delay: -2.4s; }
+    .st-key-welcome_start { animation: cc3d-btn 3s ease-in-out infinite alternate; }
+    @keyframes cc3d-pill  { from { transform: translateZ(0) rotateX(8deg); }  to { transform: translateZ(40px) rotateX(-8deg); } }
+    @keyframes cc3d-title { from { transform: translateZ(10px) rotateY(-14deg) rotateX(4deg); } to { transform: translateZ(70px) rotateY(14deg) rotateX(-3deg); } }
+    @keyframes cc3d-sub   { from { transform: translateZ(0) rotateX(10deg); } to { transform: translateZ(50px) rotateX(-6deg); } }
+    @keyframes cc3d-lead  { from { transform: translateZ(0) translateY(-3px); } to { transform: translateZ(30px) translateY(3px); } }
+    @keyframes cc3d-chip  { from { transform: translateZ(0) translateY(-4px) rotateY(-14deg); } to { transform: translateZ(40px) translateY(4px) rotateY(14deg); } }
+    @keyframes cc3d-btn   { from { transform: translateY(-3px); } to { transform: translateY(4px); } }
+    @media (prefers-reduced-motion: reduce) {
+        .cc3d *, .cc-hero *, .st-key-welcome_start { animation: none !important; }
+    }
+    __LAYER_CSS__
     </style>
-    """.replace("__BG_SVG__", bg_svg)
+    """.replace("__LAYER_CSS__", layer_css)
 
     st.markdown(welcome_css, unsafe_allow_html=True)
 
     st.markdown("""
+<div class="cc3d"><div class="cc3d-scene">__LAYERS__</div></div>
 <div class="cc-hero">
 <span class="cc-pill"><span class="cc-dot" style="background:#5AA9D6;"></span>Blockchain-Based Certificate Verification System</span>
 <h1 class="cc-title">🔐 CertiChain</h1>
@@ -794,7 +877,7 @@ if page == "Welcome":
 <span class="cc-pill"><span class="cc-dot" style="background:#FF58AE;"></span>Trustworthy</span>
 </div>
 </div>
-""", unsafe_allow_html=True)
+""".replace("__LAYERS__", layer_html), unsafe_allow_html=True)
 
     col1, col2, col3 = st.columns([2, 1, 2])
 
@@ -1249,7 +1332,7 @@ html body .stApp.stApp.stApp .st-key-hv_card [data-testid="stCode"] code {
 </style>
 """
     st.html(css.replace("__NET__", net_uri))
-    
+
     st.html(animation_css() + animation_html())
 
     # FULL SCREEN BANNER
@@ -1695,7 +1778,7 @@ elif page == "Admin Dashboard":
                     from io import BytesIO
                     import qrcode
 
-                    qr_url = f"https://news-removed-byte-requesting.trycloudflare.com/?certificate_id={cert['certificate_id']}"
+                    qr_url = f"https://designed-hill-scheduled-trout.trycloudflare.com/?certificate_id={cert['certificate_id']}"
                     qr = qrcode.make(qr_url)
                     qr_buffer = BytesIO()
                     qr.save(qr_buffer, format="PNG")
@@ -2239,7 +2322,7 @@ elif page == "Register Certificate":
 
                 st.success("Certificate registered successfully!")
                     # Generate QR Code
-                qr_url = f"https://news-removed-byte-requesting.trycloudflare.com/?certificate_id={certificate_id}"            
+                qr_url = f"https://designed-hill-scheduled-trout.trycloudflare.com/?certificate_id={certificate_id}"            
                 qr = qrcode.make(qr_url)
 
                 qr_image = BytesIO()
