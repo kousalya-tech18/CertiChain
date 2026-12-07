@@ -1412,9 +1412,29 @@ elif page == "Admin Dashboard":
 
     from urllib.parse import quote
 
+# =====================================================================
+#  ADMIN DASHBOARD - 3D BACKGROUND (only change; design + colours stay the same)
+#  Inside  elif page == "Admin Dashboard":  make TWO edits. Nothing else in the page changes.
+# =====================================================================
+#
+#  EDIT 1 (replace):  delete the whole artwork section that starts with the comment
+#      "# Background artwork (same glowing data lines + dotted wave + orbs"
+#  and ends with the line   bg_svg = "data:image/svg+xml," + quote("".join(svg_parts), safe="")
+#  (that is: ref_dots, svg_parts, the 3 for-loops, svg_parts.append('</svg>') and bg_svg).
+#  In its place paste everything between START and END below.
+#  Keep the line  "from urllib.parse import quote"  that is above it.
+#
+#  EDIT 2 (add one line):  directly under
+#      st.markdown(page_css, unsafe_allow_html=True)
+#  add
+#      st.markdown(bg3d_markup, unsafe_allow_html=True)
+#  (it must come before:  # ---------------- Dashboard (logic unchanged) ----------------)
+#
+# >>> START OF EDIT 1 (indented 4 spaces, as inside the elif block)
     # ------------------------------------------------------------------
-    # Background artwork (same glowing data lines + dotted wave + orbs
-    # as the Welcome page)
+    # 3D BACKGROUND (replaces the old static artwork section).
+    # Same artwork as before - glowing data lines + dotted wave + orbs -
+    # split into depth layers that move slowly. Colours/design unchanged.
     # ------------------------------------------------------------------
     ref_dots = [
         (217, 222), (238, 196), (246, 220), (235, 247), (266, 123),
@@ -1427,9 +1447,9 @@ elif page == "Admin Dashboard":
         (902, 146), (959, 250), (971, 222), (981, 299), (994, 266), (951, 293),
     ]
 
-    svg_parts = [
+    svg_head = (
         '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" '
-        'viewBox="0 0 1000 600">',
+        'viewBox="0 0 1000 600">'
         '<defs>'
         '<linearGradient id="l" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="460">'
         '<stop offset="0" stop-color="#19E6A1" stop-opacity="0.9"/>'
@@ -1440,14 +1460,18 @@ elif page == "Admin Dashboard":
         '<stop offset="0.35" stop-color="#19E6A1" stop-opacity="0.45"/>'
         '<stop offset="1" stop-color="#19E6A1" stop-opacity="0"/>'
         '</radialGradient>'
-        '</defs>',
-    ]
+        '</defs>'
+    )
 
-    for px, py in ref_dots:
+    def make_svg(parts):
+        return "data:image/svg+xml," + quote(svg_head + "".join(parts) + "</svg>", safe="")
+
+    stem_groups = [[], [], [], []]
+    for i, (px, py) in enumerate(ref_dots):
         x = (px - 147) / 921 * 1000
         y = (py - 49) / 611 * 600
         op = 0.22 if 250 < x < 750 else 0.8   # dimmer behind the content
-        svg_parts.append(
+        stem_groups[i % 4].append(
             f'<g opacity="{op}">'
             f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{x:.1f}" y2="460" '
             f'stroke="url(#l)" stroke-width="1"/>'
@@ -1455,20 +1479,70 @@ elif page == "Admin Dashboard":
             f'</g>'
         )
 
+    wave_layers = []
     for opacity, dy in [(0.65, 0), (0.5, 14), (0.38, 28), (0.26, 42)]:
-        svg_parts.append(
+        wave_layers.append([
             f'<path d="M-20 {540 + dy} C 140 {400 + dy}, 300 {380 + dy}, 430 {470 + dy} '
             f'S 600 {560 + dy}, 700 {450 + dy} S 900 {380 + dy}, 1020 {500 + dy}" '
             f'fill="none" stroke="#19E6A1" stroke-opacity="{opacity}" '
             f'stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 5"/>'
+        ])
+
+    orb_groups = [[], []]
+    for j, (cx, cy, r) in enumerate([(40, 490, 30), (150, 560, 34), (430, 500, 28), (505, 575, 40),
+                                     (640, 520, 46), (790, 545, 26), (870, 520, 30), (960, 585, 34)]):
+        orb_groups[j % 2].append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#g)"/>')
+
+    # (svg parts, depth z, animation, seconds, delay)
+    layer_specs = (
+        [(stem_groups[0], -320, "bob", 9.0, 0), (stem_groups[1], -200, "bob", 7.5, -3),
+         (stem_groups[2], -90, "bob", 8.5, -5), (stem_groups[3], 40, "bob", 6.5, -2)]
+        + [(wave_layers[0], -180, "wave", 7.0, 0), (wave_layers[1], -130, "wave", 7.6, -2),
+           (wave_layers[2], -80, "wave", 8.2, -4), (wave_layers[3], -30, "wave", 8.8, -6)]
+        + [(orb_groups[0], -110, "pulse", 6.0, 0), (orb_groups[1], 30, "pulse", 7.0, -3)]
+    )
+
+    layer_css = ""
+    layer_html = ""
+    for k, (parts, z, anim, dur, delay) in enumerate(layer_specs):
+        s = round((900 - z) / 900 * 1.1, 3)
+        layer_css += (
+            f'.bg3d-l{k}{{background-image:url("{make_svg(parts)}");--z:{z}px;--s:{s};'
+            f'animation:bg3d-{anim} {dur}s ease-in-out {delay}s infinite alternate;}}\n'
         )
+        layer_html += f'<div class="bg3d-layer bg3d-l{k}"></div>'
 
-    for cx, cy, r in [(40, 490, 30), (150, 560, 34), (430, 500, 28), (505, 575, 40),
-                      (640, 520, 46), (790, 545, 26), (870, 520, 30), (960, 585, 34)]:
-        svg_parts.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#g)"/>')
+    bg3d_css = """
+<style>
+[data-testid="stAppViewContainer"] { isolation: isolate; }
+[data-testid="stElementContainer"]:has(.bg3d), .element-container:has(.bg3d) {
+    position: absolute !important; width: 0 !important; height: 0 !important;
+    margin: 0 !important; overflow: visible !important;
+}
+.bg3d { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+        perspective: 900px; perspective-origin: 50% 45%; }
+.bg3d-scene { position: absolute; inset: 0; transform-style: preserve-3d;
+              animation: bg3d-cam 14s ease-in-out infinite alternate; }
+.bg3d-layer { position: absolute; inset: 0; background-position: center bottom; background-size: cover;
+              background-repeat: no-repeat; transform-origin: 50% 100%;
+              transform: translateZ(var(--z)) scale(var(--s)); }
+@keyframes bg3d-cam  { from { transform: rotateY(-3.5deg) rotateX(1deg); } to { transform: rotateY(3.5deg) rotateX(-.8deg); } }
+@keyframes bg3d-bob  { from { transform: translateZ(var(--z)) scale(var(--s)) translateY(-1.4vh); }
+                       to   { transform: translateZ(var(--z)) scale(var(--s)) translateY(1.6vh); } }
+@keyframes bg3d-wave { from { transform: translateZ(var(--z)) scale(var(--s)) translateY(0) scaleY(1); }
+                       to   { transform: translateZ(var(--z)) scale(var(--s)) translateY(-2.2vh) scaleY(1.06); } }
+@keyframes bg3d-pulse{ from { opacity: .6; transform: translateZ(var(--z)) scale(var(--s)) scale(.94); }
+                       to   { opacity: 1;  transform: translateZ(var(--z)) scale(var(--s)) scale(1.09); } }
+@media (prefers-reduced-motion: reduce) { .bg3d * { animation: none !important; } }
+__LAYER_CSS__
+</style>""".replace("__LAYER_CSS__", layer_css.strip())
 
-    svg_parts.append('</svg>')
-    bg_svg = "data:image/svg+xml," + quote("".join(svg_parts), safe="")
+    bg3d_markup = bg3d_css.strip() + '<div class="bg3d"><div class="bg3d-scene">' + layer_html + '</div></div>'
+
+    # old static image is no longer used (kept as an empty picture so the
+    # existing page_css line below still works unchanged)
+    bg_svg = "data:image/svg+xml," + quote("<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>", safe="")
+# <<< END OF EDIT 1
 
     # ------------------------------------------------------------------
     # Theme. Text/UI colours come from the Magnific tokens:
@@ -1736,6 +1810,7 @@ elif page == "Admin Dashboard":
     """.replace("__BG_SVG__", bg_svg)
 
     st.markdown(page_css, unsafe_allow_html=True)
+    st.markdown(bg3d_markup, unsafe_allow_html=True)
 
     # ---------------- Dashboard (logic unchanged) ----------------
     if not st.session_state.admin_logged_in:
@@ -1778,7 +1853,7 @@ elif page == "Admin Dashboard":
                     from io import BytesIO
                     import qrcode
 
-                    qr_url = f"https://designed-hill-scheduled-trout.trycloudflare.com/?certificate_id={cert['certificate_id']}"
+                    qr_url = f"https://observations-optical-static-called.trycloudflare.com/?certificate_id={cert['certificate_id']}"
                     qr = qrcode.make(qr_url)
                     qr_buffer = BytesIO()
                     qr.save(qr_buffer, format="PNG")
@@ -1811,9 +1886,29 @@ elif page == "Register Certificate":
 
     from urllib.parse import quote
 
+ # =====================================================================
+#  REGISTER CERTIFICATE - 3D BACKGROUND (only change; design + colours stay the same)
+#  Inside  elif page == "Register Certificate":  make TWO edits. Nothing else in the page changes.
+# =====================================================================
+#
+#  EDIT 1 (replace):  delete the whole artwork section that starts with the comment
+#      "# Background artwork (same glowing data lines + dotted wave + orbs"
+#  and ends with the line   bg_svg = "data:image/svg+xml," + quote("".join(svg_parts), safe="")
+#  (that is: ref_dots, svg_parts, the 3 for-loops, svg_parts.append('</svg>') and bg_svg).
+#  In its place paste everything between START and END below.
+#  Keep the line  "from urllib.parse import quote"  that is above it.
+#
+#  EDIT 2 (add one line):  directly under
+#      st.markdown(page_css, unsafe_allow_html=True)
+#  add
+#      st.markdown(bg3d_markup, unsafe_allow_html=True)
+#  (it must come before:  # ---------------- Register form (logic unchanged) ----------------)
+#
+# >>> START OF EDIT 1 (indented 4 spaces, as inside the elif block)
     # ------------------------------------------------------------------
-    # Background artwork (same glowing data lines + dotted wave + orbs
-    # as the Welcome page)
+    # 3D BACKGROUND (replaces the old static artwork section).
+    # Same artwork as before - glowing data lines + dotted wave + orbs -
+    # split into depth layers that move slowly. Colours/design unchanged.
     # ------------------------------------------------------------------
     ref_dots = [
         (217, 222), (238, 196), (246, 220), (235, 247), (266, 123),
@@ -1826,9 +1921,9 @@ elif page == "Register Certificate":
         (902, 146), (959, 250), (971, 222), (981, 299), (994, 266), (951, 293),
     ]
 
-    svg_parts = [
+    svg_head = (
         '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" '
-        'viewBox="0 0 1000 600">',
+        'viewBox="0 0 1000 600">'
         '<defs>'
         '<linearGradient id="l" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="460">'
         '<stop offset="0" stop-color="#19E6A1" stop-opacity="0.9"/>'
@@ -1839,14 +1934,18 @@ elif page == "Register Certificate":
         '<stop offset="0.35" stop-color="#19E6A1" stop-opacity="0.45"/>'
         '<stop offset="1" stop-color="#19E6A1" stop-opacity="0"/>'
         '</radialGradient>'
-        '</defs>',
-    ]
+        '</defs>'
+    )
 
-    for px, py in ref_dots:
+    def make_svg(parts):
+        return "data:image/svg+xml," + quote(svg_head + "".join(parts) + "</svg>", safe="")
+
+    stem_groups = [[], [], [], []]
+    for i, (px, py) in enumerate(ref_dots):
         x = (px - 147) / 921 * 1000
         y = (py - 49) / 611 * 600
         op = 0.22 if 250 < x < 750 else 0.8   # dimmer behind the content
-        svg_parts.append(
+        stem_groups[i % 4].append(
             f'<g opacity="{op}">'
             f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{x:.1f}" y2="460" '
             f'stroke="url(#l)" stroke-width="1"/>'
@@ -1854,20 +1953,70 @@ elif page == "Register Certificate":
             f'</g>'
         )
 
+    wave_layers = []
     for opacity, dy in [(0.65, 0), (0.5, 14), (0.38, 28), (0.26, 42)]:
-        svg_parts.append(
+        wave_layers.append([
             f'<path d="M-20 {540 + dy} C 140 {400 + dy}, 300 {380 + dy}, 430 {470 + dy} '
             f'S 600 {560 + dy}, 700 {450 + dy} S 900 {380 + dy}, 1020 {500 + dy}" '
             f'fill="none" stroke="#19E6A1" stroke-opacity="{opacity}" '
             f'stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 5"/>'
+        ])
+
+    orb_groups = [[], []]
+    for j, (cx, cy, r) in enumerate([(40, 490, 30), (150, 560, 34), (430, 500, 28), (505, 575, 40),
+                                     (640, 520, 46), (790, 545, 26), (870, 520, 30), (960, 585, 34)]):
+        orb_groups[j % 2].append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#g)"/>')
+
+    # (svg parts, depth z, animation, seconds, delay)
+    layer_specs = (
+        [(stem_groups[0], -320, "bob", 9.0, 0), (stem_groups[1], -200, "bob", 7.5, -3),
+         (stem_groups[2], -90, "bob", 8.5, -5), (stem_groups[3], 40, "bob", 6.5, -2)]
+        + [(wave_layers[0], -180, "wave", 7.0, 0), (wave_layers[1], -130, "wave", 7.6, -2),
+           (wave_layers[2], -80, "wave", 8.2, -4), (wave_layers[3], -30, "wave", 8.8, -6)]
+        + [(orb_groups[0], -110, "pulse", 6.0, 0), (orb_groups[1], 30, "pulse", 7.0, -3)]
+    )
+
+    layer_css = ""
+    layer_html = ""
+    for k, (parts, z, anim, dur, delay) in enumerate(layer_specs):
+        s = round((900 - z) / 900 * 1.1, 3)
+        layer_css += (
+            f'.bg3d-l{k}{{background-image:url("{make_svg(parts)}");--z:{z}px;--s:{s};'
+            f'animation:bg3d-{anim} {dur}s ease-in-out {delay}s infinite alternate;}}\n'
         )
+        layer_html += f'<div class="bg3d-layer bg3d-l{k}"></div>'
 
-    for cx, cy, r in [(40, 490, 30), (150, 560, 34), (430, 500, 28), (505, 575, 40),
-                      (640, 520, 46), (790, 545, 26), (870, 520, 30), (960, 585, 34)]:
-        svg_parts.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#g)"/>')
+    bg3d_css = """
+<style>
+[data-testid="stAppViewContainer"] { isolation: isolate; }
+[data-testid="stElementContainer"]:has(.bg3d), .element-container:has(.bg3d) {
+    position: absolute !important; width: 0 !important; height: 0 !important;
+    margin: 0 !important; overflow: visible !important;
+}
+.bg3d { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+        perspective: 900px; perspective-origin: 50% 45%; }
+.bg3d-scene { position: absolute; inset: 0; transform-style: preserve-3d;
+              animation: bg3d-cam 14s ease-in-out infinite alternate; }
+.bg3d-layer { position: absolute; inset: 0; background-position: center bottom; background-size: cover;
+              background-repeat: no-repeat; transform-origin: 50% 100%;
+              transform: translateZ(var(--z)) scale(var(--s)); }
+@keyframes bg3d-cam  { from { transform: rotateY(-3.5deg) rotateX(1deg); } to { transform: rotateY(3.5deg) rotateX(-.8deg); } }
+@keyframes bg3d-bob  { from { transform: translateZ(var(--z)) scale(var(--s)) translateY(-1.4vh); }
+                       to   { transform: translateZ(var(--z)) scale(var(--s)) translateY(1.6vh); } }
+@keyframes bg3d-wave { from { transform: translateZ(var(--z)) scale(var(--s)) translateY(0) scaleY(1); }
+                       to   { transform: translateZ(var(--z)) scale(var(--s)) translateY(-2.2vh) scaleY(1.06); } }
+@keyframes bg3d-pulse{ from { opacity: .6; transform: translateZ(var(--z)) scale(var(--s)) scale(.94); }
+                       to   { opacity: 1;  transform: translateZ(var(--z)) scale(var(--s)) scale(1.09); } }
+@media (prefers-reduced-motion: reduce) { .bg3d * { animation: none !important; } }
+__LAYER_CSS__
+</style>""".replace("__LAYER_CSS__", layer_css.strip())
 
-    svg_parts.append('</svg>')
-    bg_svg = "data:image/svg+xml," + quote("".join(svg_parts), safe="")
+    bg3d_markup = bg3d_css.strip() + '<div class="bg3d"><div class="bg3d-scene">' + layer_html + '</div></div>'
+
+    # old static image is no longer used (kept as an empty picture so the
+    # existing page_css line below still works unchanged)
+    bg_svg = "data:image/svg+xml," + quote("<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>", safe="")
+# <<< END OF EDIT 1
 
     # ------------------------------------------------------------------
     # Theme. Text/UI colours come from the Magnific tokens:
@@ -2233,6 +2382,7 @@ elif page == "Register Certificate":
     """.replace("__BG_SVG__", bg_svg)
 
     st.markdown(page_css, unsafe_allow_html=True)
+    st.markdown(bg3d_markup, unsafe_allow_html=True)
 
     # ---------------- Register form (logic unchanged) ----------------
     if not st.session_state.admin_logged_in:
@@ -2322,7 +2472,7 @@ elif page == "Register Certificate":
 
                 st.success("Certificate registered successfully!")
                     # Generate QR Code
-                qr_url = f"https://designed-hill-scheduled-trout.trycloudflare.com/?certificate_id={certificate_id}"            
+                qr_url = f"https://observations-optical-static-called.trycloudflare.com/?certificate_id={certificate_id}"            
                 qr = qrcode.make(qr_url)
 
                 qr_image = BytesIO()
@@ -2747,6 +2897,7 @@ elif page == "Verify Certificate":
     """.replace("__BG_SVG__", bg_svg)
 
     st.markdown(page_css, unsafe_allow_html=True)
+
 
     st.title("Verify Certificate")
 
