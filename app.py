@@ -1853,7 +1853,7 @@ __LAYER_CSS__
                     from io import BytesIO
                     import qrcode
 
-                    qr_url = f"https://observations-optical-static-called.trycloudflare.com/?certificate_id={cert['certificate_id']}"
+                    qr_url = f"https://accompanied-geology-screening-gratis.trycloudflare.com/?certificate_id={cert['certificate_id']}"
                     qr = qrcode.make(qr_url)
                     qr_buffer = BytesIO()
                     qr.save(qr_buffer, format="PNG")
@@ -2403,7 +2403,6 @@ __LAYER_CSS__
                 "Degree Certificate",
                 "Diploma Certificate",
                 "Course Completion Certificate",
-                "Marks Card",
                 "Other"
             ]
         )
@@ -2413,6 +2412,11 @@ __LAYER_CSS__
             if certificate_type == "Course Completion Certificate"
             else "Course / Degree"
         )
+        course_label = (
+                    "Which type of certificate is this?"
+                    if certificate_type == "Other"
+                    else "Course / Degree"
+                )
 
         with st.form("certificate_form"):
 
@@ -2472,7 +2476,7 @@ __LAYER_CSS__
 
                 st.success("Certificate registered successfully!")
                     # Generate QR Code
-                qr_url = f"https://observations-optical-static-called.trycloudflare.com/?certificate_id={certificate_id}"            
+                qr_url = f"https://accompanied-geology-screening-gratis.trycloudflare.com/?certificate_id={certificate_id}"            
                 qr = qrcode.make(qr_url)
 
                 qr_image = BytesIO()
@@ -2535,7 +2539,6 @@ __LAYER_CSS__
 elif page == "Verify Certificate":
 
     from urllib.parse import quote
-
     # ------------------------------------------------------------------
     # Background artwork (same glowing data lines + dotted wave + orbs
     # as the Welcome page)
@@ -2897,6 +2900,174 @@ elif page == "Verify Certificate":
     """.replace("__BG_SVG__", bg_svg)
 
     st.markdown(page_css, unsafe_allow_html=True)
+    
+    # =====================================================================
+    # VERIFY PAGE - 3D ANIMATED BACKGROUND
+    # =====================================================================
+
+    import random as _random
+    from urllib.parse import quote as _quote
+
+    _ref_dots = [
+        (217, 222), (238, 196), (246, 220), (235, 247), (266, 123),
+        (307, 313), (299, 347), (311, 343), (327, 336), (319, 370), (331, 366),
+        (438, 168), (447, 193), (426, 297), (442, 318), (462, 359),
+        (541, 188), (525, 329), (533, 366),
+        (621, 88), (630, 116), (638, 196), (646, 225), (607, 247),
+        (728, 339), (742, 348), (752, 323),
+        (813, 180), (831, 147), (823, 205), (846, 208), (861, 231), (851, 256),
+        (902, 146), (959, 250), (971, 222), (981, 299), (994, 266), (951, 293),
+    ]
+
+    _SPEED = 1.0
+    _rr = _random.Random(3)
+    _EASE = 'calcMode="spline" keyTimes="0;0.25;0.5;0.75;1" keySplines="{0}"'.format(
+        ";".join(["0.45 0 0.55 1"] * 4)
+    )
+
+    _DEFS = (
+        '<defs><linearGradient id="l" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="460">'
+        '<stop offset="0" stop-color="#19E6A1" stop-opacity="0.9"/>'
+        '<stop offset="1" stop-color="#19E6A1" stop-opacity="0"/></linearGradient>'
+        '<radialGradient id="g"><stop offset="0" stop-color="#7DFFD0" stop-opacity="0.95"/>'
+        '<stop offset="0.35" stop-color="#19E6A1" stop-opacity="0.45"/>'
+        '<stop offset="1" stop-color="#19E6A1" stop-opacity="0"/></radialGradient>'
+        '<radialGradient id="s" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#B9FFE9"/>'
+        '<stop offset="0.45" stop-color="#2AF5B0"/><stop offset="1" stop-color="#0E9F70"/></radialGradient></defs>'
+    )
+
+    def _layer(inner):
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="600" viewBox="0 0 1000 600">'
+            + _DEFS + inner + "</svg>"
+        )
+        return "data:image/svg+xml," + _quote(svg, safe="")
+
+    def _osc(attr, base, amp, dur, beg):
+        """Smooth back-and-forth movement around the original position."""
+        amp, dur = amp * _SPEED, dur / _SPEED
+        v = ";".join(f"{base + k * amp:.1f}" for k in (0, -1, 0, 1, 0))
+        return (
+            f'<animate attributeName="{attr}" values="{v}" dur="{dur:.1f}s" '
+            f'begin="-{beg:.1f}s" repeatCount="indefinite" {_EASE}/>'
+        )
+
+    _P = 900
+
+    # 1) Data lines and dots
+    _groups = {-420: "", -200: "", 60: ""}
+
+    for n, (px, py) in enumerate(_ref_dots):
+        x = (px - 147) / 921 * 1000
+        y = (py - 49) / 611 * 600
+        op = 0.22 if 250 < x < 750 else 0.8
+        a, d, b = _rr.uniform(4, 8), _rr.uniform(6, 10), _rr.uniform(0, 10)
+        z = (-420, -200, 60)[n % 3]
+
+        _groups[z] += (
+            f'<g opacity="{op}"><line x1="{x:.1f}" y1="{y:.1f}" x2="{x:.1f}" y2="460" '
+            f'stroke="url(#l)" stroke-width="1">{_osc("y1", y, a, d, b)}</line>'
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="5" fill="url(#s)">{_osc("cy", y, a, d, b)}</circle></g>'
+        )
+
+    _layers = [(_layer(inner), z) for z, inner in _groups.items()]
+
+    # 2) Dotted waves
+    for i, (opacity, dy) in enumerate([(0.65, 0), (0.5, 14), (0.38, 28), (0.26, 42)]):
+        dur = 15 + i * 2.5
+
+        w = (
+            f'<path d="M-20 {540 + dy} C 140 {400 + dy}, 300 {380 + dy}, 430 {470 + dy} '
+            f'S 600 {560 + dy}, 700 {450 + dy} S 900 {380 + dy}, 1020 {500 + dy}" '
+            f'fill="none" stroke="#19E6A1" stroke-opacity="{opacity}" stroke-width="2.2" '
+            f'stroke-linecap="round" stroke-dasharray="0.1 5">'
+            f'<animate attributeName="stroke-dashoffset" from="0" to="-51" dur="{(9 + i * 2) / _SPEED:.1f}s" repeatCount="indefinite"/>'
+            f'<animateTransform attributeName="transform" type="translate" '
+            f'values="0 0;-{10 * _SPEED:.0f} -{12 * _SPEED:.0f};0 0;{10 * _SPEED:.0f} {12 * _SPEED:.0f};0 0" '
+            f'dur="{dur / _SPEED:.1f}s" begin="-{i * 3}s" repeatCount="indefinite" {_EASE}/></path>'
+        )
+
+        _layers.append((_layer(w), (-260, -130, 0, 130)[i]))
+
+    # 3) Glow orbs
+    _o = [""] * 2
+
+    for n, (cx, cy, r) in enumerate([
+        (40, 490, 30), (150, 560, 34), (430, 500, 28), (505, 575, 40),
+        (640, 520, 46), (790, 545, 26), (870, 520, 30), (960, 585, 34)
+    ]):
+        d, b = 7 + (n % 4) * 1.5, n * 1.7
+
+        _o[n % 2] += (
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="url(#g)">'
+            f'{_osc("cx", cx, 18, d, b)}'
+            f'{_osc("cy", cy, 6, d * 1.3, b)}'
+            f'{_osc("r", r, r * 0.12, d * 0.8, b)}</circle>'
+        )
+
+    _layers += [(_layer(_o[0]), 150), (_layer(_o[1]), 280)]
+    _layers.sort(key=lambda t: t[1])
+
+    anim_html = (
+        '<div class="cc3d"><div class="cc-world">'
+        + "".join(f'<div class="cc-l cc-l{i}"></div>' for i in range(len(_layers)))
+        + '</div></div>'
+    )
+
+    _layer_css = "".join(
+        f'.cc-l{i} {{ background-image: url("{u}"); transform: translateZ({z}px) scale({(_P - z) / _P:.4f}); }}\n'
+        for i, (u, z) in enumerate(_layers)
+    )
+
+    anim_css = """
+    <style>
+    html body .stApp.stApp {
+        background:
+            radial-gradient(ellipse 65% 45% at 50% 100%, rgba(25, 230, 161, 0.55), rgba(25, 230, 161, 0) 70%),
+            linear-gradient(180deg, #00030D 0%, #00111B 60%, #002B25 100%) !important;
+        background-attachment: fixed !important;
+    }
+    html body .stApp [data-testid="stAppViewContainer"] { isolation: isolate; }
+    div[data-testid="stElementContainer"]:has(.cc3d), .element-container:has(.cc3d) {
+        height: 0 !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .cc3d {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        overflow: hidden;
+        pointer-events: none;
+        perspective: __P__px;
+        perspective-origin: 50% 60%;
+    }
+    .cc-world {
+        position: absolute;
+        inset: 0;
+        transform-style: preserve-3d;
+        animation: cc-sway 14s ease-in-out infinite alternate;
+    }
+    @keyframes cc-sway {
+        from { transform: rotateY(-6deg) rotateX(2deg); }
+        to { transform: rotateY(6deg) rotateX(-2deg); }
+    }
+    .cc-l {
+        position: absolute;
+        inset: 0;
+        background-size: cover;
+        background-position: center bottom;
+        background-repeat: no-repeat;
+        transform-origin: 50% 60%;
+    }
+    </style>
+    """.replace("__P__", str(_P))
+
+    anim_css = anim_css.replace("</style>", _layer_css + "</style>")
+
+    st.markdown(anim_css, unsafe_allow_html=True)
+    st.markdown(anim_html, unsafe_allow_html=True)
 
 
     st.title("Verify Certificate")
